@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CEAD Bucaramanga - Ecosistema Integrado</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.23.0/cytoscape.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0b0f19;
+            --panel-bg: rgba(16, 24, 43, 0.85);
+            --border-glow: rgba(0, 255, 204, 0.3);
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+            --escuela-1: #10b981;
+            --escuela-2: #3b82f6;
+            --escuela-3: #f97316;
+            --escuela-4: #8b5cf6;
+            --escuela-5: #ef4444;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+        
+        body {
+            background-color: var(--bg-dark); color: var(--text-main); height: 100vh; overflow: hidden;
+            display: flex; flex-direction: column; padding: 20px; gap: 20px;
+        }
+        .main-container {
+            display: flex; flex-grow: 1; gap: 20px; overflow: hidden; height: 100%; position: relative;
+        }
+        .filters-panel { width: 320px; flex-shrink: 0; transition: width 0.3s ease; height: 100%; display: flex; flex-direction: column; }
+        .details-panel { width: 400px; flex-shrink: 0; transition: width 0.3s ease; height: 100%; display: flex; flex-direction: column; overflow-x: hidden; }
+        .ecosystem-panel { flex-grow: 1; flex-shrink: 1; min-width: 0; height: 100%; position: relative; }
+        header { flex-shrink: 0; }
+
+        /* Panel Collapse Transitions */
+        .glass-panel { transition: all 0.3s ease-in-out; }
+        .panel-collapsed { 
+            width: 45px !important; 
+            min-width: 45px !important; 
+            padding: 10px 5px !important; 
+            overflow: hidden !important; 
+            cursor: pointer;
+            align-items: center;
+        }
+        .panel-collapsed > *:not(.collapse-icon) { display: none !important; }
+        
+        .collapse-icon {
+            display: none;
+            color: #fff;
+            font-size: 20px;
+            margin-top: 15px;
+        }
+        .panel-collapsed .collapse-icon {
+            display: block !important;
+        }
+
+        .collapse-btn {
+            background: transparent; border: none; color: var(--text-muted); cursor: pointer;
+            font-size: 14px; padding: 5px; transition: 0.2s;
+        }
+        .collapse-btn:hover { color: #fff; }
+
+        #bg-image {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background-image: radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.05) 0%, rgba(11, 15, 25, 1) 70%), url('https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&q=80');
+            background-blend-mode: overlay; background-size: cover; background-position: center; z-index: -2;
+        }
+
+        #login-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(11, 15, 25, 0.95); z-index: 9999; display: flex; justify-content: center; align-items: center; }
+        .login-box { background: var(--panel-bg); padding: 40px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1); text-align: center; width: 350px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+        .login-box img { max-height: 80px; margin-bottom: 20px; }
+        .login-box input { width: 100%; padding: 12px; margin-bottom: 15px; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; }
+        .login-box button { width: 100%; padding: 12px; background: var(--escuela-2); color: #fff; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .login-box button:hover { background: #2563eb; }
+
+        .glass-panel { background: var(--panel-bg); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; padding: 20px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); overflow-y: auto; display: flex; flex-direction: column; }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
+
+        header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-glow); padding: 10px 20px; flex-direction: row; overflow: visible; flex-wrap: wrap; }
+        .logo-title { display: flex; align-items: center; gap: 15px; font-size: 24px; font-weight: bold; text-transform: uppercase; letter-spacing: 2px; }
+        .logo-title img { height: 50px; }
+        .kpi-container { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+        .kpi-box { background: rgba(0,0,0,0.4); padding: 5px 15px; border-radius: 8px; border-left: 3px solid var(--escuela-2); text-align: center; }
+        .kpi-value { font-size: 18px; font-weight: bold; color: #fff; }
+        .kpi-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; }
+
+        .filters-panel { grid-column: 1 / 2; gap: 15px; }
+        .filters-panel h3 { margin-bottom: 10px; font-size: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;}
+        .filter-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+        .filter-group label { font-size: 12px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; }
+        select { background: rgba(0,0,0,0.5); color: #fff; border: 1px solid rgba(255,255,255,0.2); padding: 10px; border-radius: 8px; outline: none; font-size: 12px; width: 100%; white-space: normal; text-overflow: ellipsis;}
+        select option { background: #0b0f19; color: #fff; }
+        
+        .btn-reset { margin-top: auto; background: rgba(239, 68, 68, 0.2); border: 1px solid var(--escuela-5); color: #fff; padding: 10px; border-radius: 8px; cursor: pointer; font-weight: bold; text-transform: uppercase;}
+        .btn-reset:hover { background: var(--escuela-5); }
+        
+        #btn-admin { display: none; margin-top: 10px; background: rgba(16, 185, 129, 0.2); border: 1px solid var(--escuela-1); color: #fff; padding: 10px; border-radius: 8px; cursor: pointer; font-weight: bold; text-transform: uppercase;}
+        #btn-admin:hover { background: var(--escuela-1); }
+
+        .ecosystem-panel { grid-column: 2 / 3; padding: 0; position: relative; }
+        .center-header { padding: 15px 30px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.3); border-radius: 16px 16px 0 0; z-index: 10; }
+        .center-header h3 { color: var(--escuela-1); margin-bottom: 8px; font-size: 18px; letter-spacing: 1px;}
+        .center-header p { font-size: 13px; color: var(--text-main); line-height: 1.5; font-style: italic;}
+        
+        #cy { flex-grow: 1; width: 100%; height: 100%; min-height: 400px; position: relative; background-size: contain; background-position: center; background-repeat: no-repeat; opacity: 0.9; }
+
+        .details-panel { grid-column: 3 / 4; gap: 15px; overflow-y: hidden; }
+        .details-header { border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; flex-shrink: 0; }
+        .details-content-wrapper { flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; padding-right: 5px; }
+        
+        .info-card { background: rgba(0,0,0,0.5); border-radius: 12px; padding: 15px; border-left: 4px solid var(--escuela-2); transition: 0.3s; cursor: pointer; }
+        .info-card:hover { transform: translateX(-5px); background: rgba(255,255,255,0.05); }
+        .info-card h4 { color: #fff; margin-bottom: 10px; font-size: 15px; line-height: 1.3; }
+        .info-grid { display: grid; grid-template-columns: 1fr; gap: 8px; font-size: 12px; color: var(--text-muted); }
+        .info-row { display: flex; align-items: flex-start; gap: 8px; }
+        .info-row i { width: 14px; margin-top: 3px; color: #94a3b8; }
+        .info-row strong { color: #cbd5e1; white-space: nowrap; }
+        .badge { background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 4px; font-size: 10px; margin-right: 5px; display: inline-block; color: #fff;}
+
+        #admin-modal { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.8); z-index: 9000; display: none; justify-content: center; align-items: center; }
+        .admin-content { background: var(--panel-bg); padding: 30px; border-radius: 16px; width: 500px; border: 1px solid var(--escuela-1); max-height: 90vh; overflow-y: auto;}
+        .admin-content h2 { color: var(--escuela-1); margin-bottom: 20px; }
+        .admin-content label { display: block; margin-top: 15px; font-size: 12px; color: var(--text-muted); }
+        .admin-content input[type="text"], .admin-content input[type="file"], .admin-content input[type="email"] { width: 100%; padding: 10px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2); color: #fff; border-radius: 8px; margin-top: 5px;}
+        .admin-btns { display: flex; gap: 10px; margin-top: 25px; }
+        .admin-btns button { flex: 1; padding: 10px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+        .btn-save { background: var(--escuela-1); color: #fff; }
+        .btn-cancel { background: rgba(255,255,255,0.1); color: #fff; }
+
+        @media (max-width: 992px) {
+            body { display: flex; flex-direction: column; height: 100vh; padding: 10px; overflow: hidden; }
+            header { flex-wrap: wrap; padding: 10px; justify-content: space-between; z-index: 6000; }
+            .kpi-container { display: none; }
+            #mobile-menu-btn, #mobile-details-btn { display: block !important; }
+            .filters-panel, .details-panel {
+                position: fixed; top: 70px; left: 0; width: 100%; height: calc(100vh - 70px);
+                z-index: 5000; transform: translateX(-100%); transition: transform 0.3s ease-in-out;
+                border-radius: 0; display: flex !important;
+            }
+            .details-panel { transform: translateX(100%); }
+            .filters-panel.active, .details-panel.active { transform: translateX(0); }
+            .ecosystem-panel { flex-grow: 1; margin-top: 10px; min-height: 50vh; }
+            #cy { min-height: 100%; }
+            .center-header h3 { font-size: 14px; }
+            .center-header p { font-size: 11px; display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div id="bg-image"></div>
+    
+    <div id="no-data-overlay" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(11, 15, 25, 0.95); z-index: 8000; display: none; justify-content: center; align-items: center;">
+        <div class="login-box" style="width: 400px; text-align: center;">
+            <h2 style="color: #fff; margin-bottom: 10px;">Base de Datos Vacía</h2>
+            <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 20px;">Por favor, sube el archivo CSV exportado desde Excel para generar el ecosistema de la telaraña.</p>
+            <input type="file" id="initial-csv-upload" accept=".csv" style="margin-bottom: 15px; width: 100%; color: white;">
+            <button onclick="loadInitialCSV()" style="width: 100%; padding: 12px; background: var(--escuela-1); color: #fff; border: none; border-radius: 8px; font-weight: bold; cursor: pointer;">Cargar y Generar</button>
+        </div>
+    </div>
+
+    <div id="login-overlay">
+        <div class="login-box">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/4/41/Logo_UNAD.jpg" alt="" style="border-radius:8px;">
+            <h2 style="color: #fff; margin-bottom: 20px;">Acceso al Sistema</h2>
+            <input type="text" id="username" placeholder="Usuario (Documento)">
+            <div style="position: relative; width: 100%; margin-bottom: 15px;">
+                <input type="password" id="password" placeholder="Contraseña" style="width: 100%; margin-bottom: 0; padding-right: 40px;">
+                <i class="fas fa-eye" style="position: absolute; right: 15px; top: 15px; cursor: pointer; color: #94a3b8;" onclick="const p=document.getElementById('password'); p.type=p.type==='password'?'text':'password'; this.classList.toggle('fa-eye-slash');"></i>
+            </div>
+            <button onclick="login()">Ingresar</button>
+            <p id="login-error" style="color: #ef4444; font-size: 12px; margin-top: 10px; display: none;">Credenciales incorrectas.</p>
+        </div>
+    </div>
+
+    <div id="admin-modal">
+        <div class="admin-content">
+            <h2>Panel de Administrador</h2>
+            <p style="font-size: 13px; color: var(--text-main); margin-bottom: 15px;">Para guardar cambios, la configuración se almacenará temporalmente en tu navegador. <strong>Para actualizar la base de datos de manera definitiva, solicita a soporte la integración de un Backend.</strong></p>
+            
+            <label>Subir nuevo archivo Excel (.csv):</label>
+            <div style="display: flex; gap: 10px; align-items: center; margin-top: 5px;">
+                <input type="file" id="csv-upload" accept=".csv" style="margin-top: 0;">
+                <button onclick="resetCsvDefault()" title="Quitar archivo" style="background: rgba(239, 68, 68, 0.5); color: white; border: none; border-radius: 8px; padding: 10px; cursor: pointer;"><i class="fas fa-trash-alt"></i></button>
+            </div>
+            
+            <label>Subir Imagen del Logo (PNG, JPG, etc.):</label>
+            <div style="display: flex; gap: 10px; align-items: center; margin-top: 5px;">
+                <input type="file" id="logo-upload" accept="image/*" style="margin-top: 0;">
+                <button onclick="resetLogoDefault()" title="Restaurar logo" style="background: rgba(239, 68, 68, 0.5); color: white; border: none; border-radius: 8px; padding: 10px; cursor: pointer;"><i class="fas fa-trash-alt"></i></button>
+            </div>
+            
+            <label style="margin-top: 15px;">Subir Imagen de Fondo para la Telaraña (PNG, JPG, etc.):</label>
+            <div style="display: flex; gap: 10px; align-items: center; margin-top: 5px;">
+                <input type="file" id="bg-upload" accept="image/*" style="margin-top: 0;">
+                <button onclick="resetBgDefault()" title="Quitar fondo" style="background: rgba(239, 68, 68, 0.5); color: white; border: none; border-radius: 8px; padding: 10px; cursor: pointer;"><i class="fas fa-trash-alt"></i></button>
+            </div>
+
+            <hr style="border-color: rgba(255,255,255,0.1); margin: 25px 0;">
+            <h3 style="color: #fff; font-size: 15px; margin-bottom: 10px;"><i class="fas fa-users-cog"></i> Gestión de Usuarios</h3>
+            <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">Crea nuevos usuarios que puedan acceder al sistema.</p>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div><label style="margin-top: 0;">Documento:</label><input type="text" id="new-doc" placeholder="Ej. 12345678"></div>
+                <div><label style="margin-top: 0;">Contraseña:</label><input type="text" id="new-pass" placeholder="Clave secreta"></div>
+                <div style="grid-column: 1 / -1;"><label style="margin-top: 0;">Correo Electrónico:</label><input type="email" id="new-email" placeholder="usuario@unad.edu.co"></div>
+                <div style="grid-column: 1 / -1;"><label style="margin-top: 0;">Rol:</label><select id="new-role" style="width: 100%; margin-top: 5px; color: white;"><option value="user">Usuario Estándar</option><option value="admin">Administrador</option></select></div>
+            </div>
+            <button onclick="createUser()" style="width: 100%; padding: 10px; margin-top: 15px; background: var(--escuela-2); color: #fff; border: none; border-radius: 8px; font-weight: bold; cursor: pointer;">Crear Usuario</button>
+            <p id="user-msg" style="font-size: 12px; margin-top: 10px; color: var(--escuela-1); display: none;">Usuario creado exitosamente.</p>
+            <hr style="border-color: rgba(255,255,255,0.1); margin: 25px 0;">
+
+            <div class="admin-btns">
+                <button class="btn-cancel" onclick="document.getElementById('admin-modal').style.display='none'">Cancelar</button>
+                <button class="btn-save" onclick="saveAdminSettings()">Aplicar y Guardar Cambios</button>
+            </div>
+        </div>
+    </div>
+
+    <header class="glass-panel" style="padding: 8px 15px; display: flex; align-items: center; justify-content: space-between; width: 100%; z-index: 6000;">
+        
+        <!-- Bloque Izquierdo: Logo y Título -->
+        <div style="display: flex; align-items: center; gap: 10px; flex: 1;">
+            <img id="main-logo" src="https://upload.wikimedia.org/wikipedia/commons/4/41/Logo_UNAD.jpg" alt="" style="border-radius: 4px; height: 35px;"> 
+            <span style="font-size: 14px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; white-space: nowrap;">CEAD BUCARAMANGA</span>
+        </div>
+
+        <!-- Bloque Central: Foco Centro y Descripción Centrada -->
+        <div style="flex: 2; text-align: center; padding: 0 15px; border-left: 1px solid rgba(255,255,255,0.1); border-right: 1px solid rgba(255,255,255,0.1);">
+            <strong style="color: var(--escuela-1); font-size: 10px; text-transform: uppercase;">FOCO CENTRO:</strong>
+            <span style="font-size: 10px; color: var(--text-muted); font-style: italic; line-height: 1.1; display: inline-block;">
+                Formación en liderazgo e innovación orientada al desarrollo de competencias que promueven la convivencia pacífica, fortalecen el tejido social, impulsan el emprendimiento y contribuyen al desarrollo sostenible y sustentable, así como a la transformación territorial de las comunidades.
+            </span>
+        </div>
+
+        <!-- Bloque Derecho: KPIs y Botones -->
+        <div style="display: flex; align-items: center; gap: 8px; flex: 1; justify-content: flex-end;">
+            <div class="kpi-container" style="gap: 5px; display: flex; align-items: center;">
+                <div class="kpi-box" style="border-color: var(--escuela-2); padding: 2px 6px; min-width: 50px;"><div class="kpi-value" id="kpi-cipas" style="font-size: 12px;">0</div><div class="kpi-label" style="font-size: 7px;">CIPAS ACTIVAS</div></div>
+                <div class="kpi-box" style="border-color: var(--escuela-1); padding: 2px 6px; min-width: 50px;"><div class="kpi-value" id="kpi-proyectos" style="font-size: 12px;">0</div><div class="kpi-label" style="font-size: 7px;">PROYECTOS</div></div>
+                <div class="kpi-box" style="border-color: var(--escuela-4); padding: 2px 6px; min-width: 50px;"><div class="kpi-value" id="kpi-redes" style="font-size: 12px;">0</div><div class="kpi-label" style="font-size: 7px;">REDES</div></div>
+                <div class="kpi-box" style="border-color: var(--escuela-3); padding: 2px 6px; min-width: 50px;"><div class="kpi-value" id="kpi-sostenibilidad" style="font-size: 12px;">0</div><div class="kpi-label" style="font-size: 7px;">SOSTENIBILIDAD HOLÍSTICA</div></div>
+            </div>
+            
+            <button id="mobile-menu-btn" onclick="togglePanel('filters-panel')" style="display:none; background: rgba(255,255,255,0.1); border: 1px solid var(--escuela-2); color: white; border-radius: 8px; padding: 4px 8px; cursor: pointer; font-size: 12px;"><i class="fas fa-filter"></i></button>
+            <button id="mobile-details-btn" onclick="togglePanel('details-panel')" style="display:none; background: rgba(255,255,255,0.1); border: 1px solid var(--escuela-3); color: white; border-radius: 8px; padding: 4px 8px; cursor: pointer; font-size: 12px; margin-left: 3px;"><i class="fas fa-list"></i></button>
+            <button id="btn-logout" onclick="logout()" title="Cerrar Sesión" style="display:none; background: transparent; border: 1px solid rgba(239, 68, 68, 0.5); color: #ef4444; padding: 4px 8px; border-radius: 8px; cursor: pointer; transition: 0.3s; margin-left: 5px;"><i class="fas fa-sign-out-alt"></i></button>
+        </div>
+    </header>
+
+    <div class="main-container">
+    <aside class="glass-panel filters-panel">
+        <i class="fas fa-filter collapse-icon"></i>
+        <h3 style="display:flex; justify-content:space-between; align-items:center; width:100%; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:10px;"><span><i class="fas fa-filter"></i> Filtros</span> <button class="collapse-btn" onclick="togglePanel('filters-panel')" title="Minimizar"><i class="fas fa-chevron-left"></i></button></h3>
+        <div class="filter-group">
+            <label>Búsqueda Libre</label>
+            <div style="position: relative;">
+                <input type="text" id="search-text" placeholder="Ej. cacao, nombre..." style="width: 100%; padding: 10px 10px 10px 30px; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; outline: none; font-size: 12px;">
+                <i class="fas fa-search" style="position: absolute; left: 10px; top: 12px; color: #94a3b8;"></i>
+            </div>
+        </div>
+        
+        <div class="filter-group"><label>FOCO ZCORI</label><select id="flt-foco-zcori" class="global-filter" data-col="foco_zcori"><option value="">Todas</option></select></div>
+        <div class="filter-group"><label>EJES TEMATICOS</label><select id="flt-ejes-tematicos" class="global-filter" data-col="ejes_tematicos"><option value="">Todas</option></select></div>
+        <div class="filter-group"><label>EJES TRANSVERSALES</label><select id="flt-ejes-transversales" class="global-filter" data-col="ejes_transversales"><option value="">Todas</option></select></div>
+        <div class="filter-group"><label>COMPROMISOS DEL DESPLIEGUE</label><select id="flt-compromisos" class="global-filter" data-col="compromisos_despliegue"><option value="">Todas</option></select></div>
+        <div class="filter-group"><label>FOCO CENTRO</label><select id="flt-foco-centro" class="global-filter" data-col="foco_centro"><option value="">Todas</option></select></div>
+        <div class="filter-group"><label>ESCUELA</label><select id="flt-escuela" class="global-filter" data-col="escuela"><option value="">Todas</option></select></div>
+        <div class="filter-group"><label>LINEA FOCO</label><select id="flt-linea-foco" class="global-filter" data-col="linea_foco"><option value="">Todas</option></select></div>
+        <div class="filter-group"><label>RED</label><select id="flt-red" class="global-filter" data-col="red"><option value="">Todas</option></select></div>
+        <div class="filter-group"><label>RESPONSABLES</label><select id="flt-responsables" class="global-filter" data-col="responsables"><option value="">Todas</option></select></div>
+        <div class="filter-group"><label>NOMBRE DE LA CIPAS</label><select id="flt-nombre-cipas" class="global-filter" data-col="nombre_cipas"><option value="">Todas</option></select></div>
+        <div class="filter-group"><label>COMUNIDAD</label><select id="flt-comunidad" class="global-filter" data-col="territorio"><option value="">Todas</option></select></div>
+        <div class="filter-group"><label>PROYECTO DE INVESTIGACION</label><select id="flt-proyecto-inv" class="global-filter" data-col="proyecto"><option value="">Todas</option></select></div>
+        <div class="filter-group"><label>PROYECTO DE CONSULTORIA</label><select id="flt-proyecto-con" class="global-filter" data-col="consultoria"><option value="">Todas</option></select></div>
+        <div class="filter-group"><label>EVENTOS ASOCIADOS</label><select id="flt-eventos" class="global-filter" data-col="eventos"><option value="">Todas</option></select></div>
+        <div class="filter-group"><label>CONVOCATORIA</label><select id="flt-convocatoria" class="global-filter" data-col="convocatoria"><option value="">Todas</option></select></div>
+        <div class="filter-group"><label>SOSTENIBILIDAD HOLÍSTICA</label><select id="flt-sostenibilidad" class="global-filter" data-col="sostenibilidad"><option value="">Todas</option></select></div>
+
+        <button class="btn-reset" onclick="resetFilters()"><i class="fas fa-sync-alt"></i> Limpiar Filtros</button>
+        <button id="btn-admin" onclick="document.getElementById('admin-modal').style.display='flex'"><i class="fas fa-cog"></i> Configuración Admin</button>
+    </aside>
+
+    <main class="glass-panel ecosystem-panel">
+        
+
+
+        <div id="cy"></div>
+    </main>
+
+    <aside class="glass-panel details-panel">
+        <i class="fas fa-list collapse-icon"></i>
+        <div class="details-header">
+            <h3 id="panel-title" style="display:flex; justify-content:space-between; align-items:center;"><button class="collapse-btn" onclick="togglePanel('details-panel')" title="Minimizar"><i class="fas fa-chevron-right"></i></button> <span id="panel-title-text"><i class="fas fa-info-circle"></i> Resumen Global</span> <span id="panel-count" style="font-size:11px; background:rgba(255,255,255,0.2); padding:2px 8px; border-radius:10px;"></span></h3>
+            <p style="font-size: 12px; color: var(--text-muted); margin-top: 5px;">Haz clic en una tarjeta para ubicarla en la telaraña.</p>
+            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                <button onclick="exportarExcel()" style="flex:1; background: rgba(16, 185, 129, 0.2); border: 1px solid var(--escuela-1); color: #fff; padding: 6px; border-radius: 6px; cursor: pointer; font-size: 11px; font-weight: bold; transition: 0.3s;" onmouseover="this.style.background='var(--escuela-1)'" onmouseout="this.style.background='rgba(16, 185, 129, 0.2)'"><i class="fas fa-file-excel"></i> Exportar CSV</button>
+                <button onclick="exportarPDF()" style="flex:1; background: rgba(239, 68, 68, 0.2); border: 1px solid var(--escuela-5); color: #fff; padding: 6px; border-radius: 6px; cursor: pointer; font-size: 11px; font-weight: bold; transition: 0.3s;" onmouseover="this.style.background='var(--escuela-5)'" onmouseout="this.style.background='rgba(239, 68, 68, 0.2)'"><i class="fas fa-file-pdf"></i> Exportar PDF</button>
+            </div>
+        </div>
+        <div id="details-content" class="details-content-wrapper"></div>
+    </aside>
+    </div>
+
+    <div style="position: fixed; bottom: 15px; right: 20px; text-align: right; z-index: 10000; text-shadow: 1px 1px 5px rgba(0,0,0,0.8); pointer-events: none;">
+        <div style="color: gold; font-weight: bold; font-size: 14px; letter-spacing: 2px;">DAGM</div>
+        <div style="color: #cbd5e1; font-size: 10px; letter-spacing: 1px; margin-top: 2px; text-transform: uppercase;">Technology Solutions</div>
+    </div>
+
+    <script>
+        let elementsData = [];
+        let rowsData = [];
+        let cy;
+        let currentFilteredRows = rowsData;
+
+        const domFilters = {
+            foco_zcori: document.getElementById('flt-foco-zcori'),
+            ejes_tematicos: document.getElementById('flt-ejes-tematicos'),
+            ejes_transversales: document.getElementById('flt-ejes-transversales'),
+            compromisos_despliegue: document.getElementById('flt-compromisos'),
+            foco_centro: document.getElementById('flt-foco-centro'),
+            escuela: document.getElementById('flt-escuela'),
+            linea_foco: document.getElementById('flt-linea-foco'),
+            red: document.getElementById('flt-red'),
+            responsables: document.getElementById('flt-responsables'),
+            nombre_cipas: document.getElementById('flt-nombre-cipas'),
+            territorio: document.getElementById('flt-comunidad'),
+            proyecto: document.getElementById('flt-proyecto-inv'),
+            consultoria: document.getElementById('flt-proyecto-con'),
+            eventos: document.getElementById('flt-eventos'),
+            convocatoria: document.getElementById('flt-convocatoria'),
+            sostenibilidad: document.getElementById('flt-sostenibilidad')
+        };
+
+        
+        function togglePanel(panelClass) {
+            const panel = document.querySelector('.' + panelClass);
+            if(!panel) return;
+            if(panel.classList.contains('panel-collapsed')) {
+                panel.classList.remove('panel-collapsed');
+                panel.onclick = null;
+            } else {
+                panel.classList.add('panel-collapsed');
+                setTimeout(() => { panel.onclick = function() { togglePanel(panelClass); }; }, 100);
+            }
+            setTimeout(() => { if(cy) { cy.resize(); cy.fit(null, 30); } }, 350);
+        }
+
+        function resetLogoDefault() { localStorage.removeItem('cead_logo'); const defaultLogo = "https://upload.wikimedia.org/wikipedia/commons/4/41/Logo_UNAD.jpg"; document.getElementById('main-logo').src = defaultLogo; const loginLogo = document.querySelector('.login-box img'); if(loginLogo) loginLogo.src = defaultLogo; document.getElementById('logo-upload').value = ''; }
+        function resetBgDefault() { localStorage.removeItem('cead_bg'); document.getElementById('cy').style.backgroundImage = 'none'; document.getElementById('bg-upload').value = ''; }
+        function resetCsvDefault() { document.getElementById('csv-upload').value = ''; alert('Archivo Excel (.csv) eliminado de la selección.'); }
+
+        function login() {
+            let u = document.getElementById('username').value || '';
+            let p = document.getElementById('password').value || '';
+            u = u.trim(); p = p.trim();
+            const err = document.getElementById('login-error');
+            
+            // Master Keys
+            const isMasterAdmin = (u === '1098690406' && p === 'Diego1');
+            const isMasterUser = (u === '91235685' && p === 'Orlando1');
+            
+            let isLocalAdmin = false; let isLocalUser = false;
+            try {
+                let localUsers = JSON.parse(localStorage.getItem('cead_users')) || [];
+                let found = localUsers.find(x => String(x.doc).trim() === u && String(x.pass).trim() === p);
+                if (found) { if (found.role === 'admin') isLocalAdmin = true; if (found.role === 'user') isLocalUser = true; }
+            } catch(e) {}
+            
+            if (isMasterAdmin || isLocalAdmin) {
+                document.getElementById('login-overlay').style.display = 'none';
+                if(document.getElementById('btn-logout')) document.getElementById('btn-logout').style.display = 'block';
+                if(document.getElementById('btn-admin')) document.getElementById('btn-admin').style.display = 'block';
+                if(err) err.style.display = 'none';
+                init();
+            } else if (isMasterUser || isLocalUser) {
+                document.getElementById('login-overlay').style.display = 'none';
+                if(document.getElementById('btn-logout')) document.getElementById('btn-logout').style.display = 'block';
+                if(document.getElementById('btn-admin')) document.getElementById('btn-admin').style.display = 'none';
+                if(err) err.style.display = 'none';
+                init();
+            } else {
+                if(err) { err.style.display = 'block'; err.innerText = "Credenciales incorrectas."; }
+            }
+        }
+        
+        document.addEventListener("DOMContentLoaded", function() {
+            const passInput = document.getElementById("password");
+            if(passInput) passInput.addEventListener("keypress", function(e) { if(e.key === "Enter") { e.preventDefault(); login(); } });
+            const userInput = document.getElementById("username");
+            if(userInput) userInput.addEventListener("keypress", function(e) { if(e.key === "Enter") { e.preventDefault(); document.getElementById("password").focus(); } });
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'PrintScreen' || e.keyCode === 44) {
+                try { navigator.clipboard.writeText('Capturas deshabilitadas.'); } catch(err) {}
+                alert('¡ALERTA DE SEGURIDAD!\n\nLas capturas de pantalla están prohibidas.\n\nCerrando sesión.');
+                logout();
+            }
+        });
+
+        document.addEventListener('visibilitychange', () => { document.body.style.filter = document.hidden ? 'blur(15px)' : 'none'; });
+
+        function logout() {
+            document.getElementById('login-overlay').style.display = 'flex';
+            document.getElementById('username').value = '';
+            document.getElementById('password').value = '';
+            document.getElementById('btn-logout').style.display = 'none';
+            document.getElementById('btn-admin').style.display = 'none';
+        }
+
+        function createUser() {
+            const doc = document.getElementById('new-doc').value.trim();
+            const pass = document.getElementById('new-pass').value.trim();
+            const email = document.getElementById('new-email').value.trim();
+            const role = document.getElementById('new-role').value;
+            if(!doc || !pass || !email) { alert("Por favor completa todos los campos."); return; }
+            let localUsers = [];
+            try { localUsers = JSON.parse(localStorage.getItem('cead_users')) || []; } catch(e) {}
+            localUsers.push({ doc, pass, email, role });
+            localStorage.setItem('cead_users', JSON.stringify(localUsers));
+            document.getElementById('new-doc').value = ''; document.getElementById('new-pass').value = ''; document.getElementById('new-email').value = '';
+            const msg = document.getElementById('user-msg'); msg.style.display = 'block'; setTimeout(() => msg.style.display = 'none', 3000);
+        }
+
+        function saveAdminSettings() {
+            const logoInput = document.getElementById('logo-upload');
+            const bgInput = document.getElementById('bg-upload');
+            const csvInput = document.getElementById('csv-upload');
+            let pendingTasks = 0;
+            function checkDone() { if(pendingTasks === 0) { document.getElementById('admin-modal').style.display = 'none'; alert('Ajustes guardados exitosamente.'); } }
+            if(logoInput && logoInput.files.length > 0) {
+                pendingTasks++; const reader = new FileReader();
+                reader.onload = function(e) {
+                    const base64Image = e.target.result; localStorage.setItem('cead_logo', base64Image); document.getElementById('main-logo').src = base64Image;
+                    const loginLogo = document.querySelector('.login-box img'); if(loginLogo) loginLogo.src = base64Image;
+                    pendingTasks--; checkDone();
+                };
+                reader.readAsDataURL(logoInput.files[0]);
+            }
+            if(bgInput && bgInput.files.length > 0) {
+                pendingTasks++; const readerBg = new FileReader();
+                readerBg.onload = function(e) {
+                    const base64Bg = e.target.result; localStorage.setItem('cead_bg', base64Bg); document.getElementById('cy').style.backgroundImage = `url('${base64Bg}')`;
+                    pendingTasks--; checkDone();
+                };
+                readerBg.readAsDataURL(bgInput.files[0]);
+            }
+            if(csvInput && csvInput.files.length > 0) {
+                pendingTasks++; Papa.parse(csvInput.files[0], { header: true, skipEmptyLines: true, complete: function(results) { processCSVData(results.data); pendingTasks--; checkDone(); } });
+            }
+            if((!logoInput || logoInput.files.length===0) && (!bgInput || bgInput.files.length===0) && (!csvInput || csvInput.files.length===0)) checkDone();
+        }
+
+        
+        function init() {
+            if(localStorage.getItem('cead_logo')) { document.getElementById('main-logo').src = localStorage.getItem('cead_logo'); }
+            if(localStorage.getItem('cead_bg')) { document.getElementById('cy').style.backgroundImage = `url('${localStorage.getItem('cead_bg')}')`; }
+            
+            let savedData = localStorage.getItem('cead_csv_data');
+            if(savedData) {
+                try {
+                    let parsed = JSON.parse(savedData);
+                    rowsData = parsed.rowsData || [];
+                    elementsData = parsed.elementsData || [];
+                } catch(e) { console.error(e); }
+            }
+
+            if(rowsData.length === 0) {
+                document.getElementById('no-data-overlay').style.display = 'flex';
+                return;
+            } else {
+                document.getElementById('no-data-overlay').style.display = 'none';
+            }
+
+            setupDashboard();
+        }
+
+        function setupDashboard() {
+            for (let key in domFilters) {
+                const select = domFilters[key];
+                const availableVals = new Set();
+                rowsData.forEach(row => { if(row[key]) availableVals.add(row[key]); });
+                select.innerHTML = '<option value="">Todas</option>';
+                Array.from(availableVals).sort().forEach(val => {
+                    let opt = document.createElement('option'); opt.value = val; opt.textContent = val.length > 50 ? val.substring(0,50)+'...' : val; select.appendChild(opt);
+                });
+            }
+
+            initCytoscape();
+            document.querySelectorAll('.global-filter').forEach(select => select.addEventListener('change', aplicarFiltros));
+            const searchInput = document.getElementById('search-text');
+            if(searchInput) searchInput.addEventListener('input', aplicarFiltros);
+            
+            renderDetails('Resumen Global', rowsData);
+            updateKPIs(rowsData);
+        }
+function initCytoscape() {
+            cy = cytoscape({
+                container: document.getElementById('cy'),
+                elements: elementsData,
+                style: [
+                    { selector: 'node', style: { 
+                        'label': function(ele) { 
+                            if(ele.data('grupo') === 'centro' || ele.data('grupo') === 'escuela') return ele.data('label');
+                            const prefix = {
+    foco_zcori: 'ZCORI', ejes_tematicos: 'EJE TEM.', ejes_transversales: 'EJE TRANS.', compromisos_despliegue: 'COMPROMISO',
+    foco_centro: 'CENTRO', linea_foco: 'FOCO', red: 'RED', responsables: 'DOCENTE', nombre_cipas: 'CIPAS', territorio: 'COMUNIDAD',
+    proyecto: 'PROYECTO', eventos: 'EVENTO', consultoria: 'CONSULTORÍA', sostenibilidad: 'SOSTENIBILIDAD'
+}[ele.data('grupo')] || '';
+                            return prefix ? prefix + '\n' + ele.data('label') : ele.data('label');
+                        }, 
+                        'color': '#fff', 'text-outline-color': '#0b0f19', 'text-outline-width': 2, 
+                        'font-size': '10px', 'text-valign': 'center', 'text-halign': 'center',
+                        'text-wrap': 'wrap', 'text-max-width': '100px', 
+                        'background-color': function(ele) {
+                            if(ele.data('grupo') === 'centro' || ele.data('grupo') === 'escuela') return ele.data('color');
+                            const cats = {
+                                linea_foco: '#eab308', responsables: '#a855f7', territorio: '#f97316',
+                                proyecto: '#3b82f6', consultoria: '#14b8a6', eventos: '#f43f5e',
+                                red: '#ef4444', convocatoria: '#84cc16', sostenibilidad: '#10b981', nombre_cipas: '#0ea5e9'
+                            };
+                            return cats[ele.data('grupo')] || ele.data('color');
+                        }, 'transition-property': 'opacity', 'transition-duration': '0.3s',
+                        'width': function(ele) { if(ele.data('grupo') === 'centro') return 140; let connections = ele.data('row_ids') ? ele.data('row_ids').length : 1; return Math.min(160, Math.max(60, 40 + (connections * 10))); },
+                        'height': function(ele) { if(ele.data('grupo') === 'centro') return 140; let connections = ele.data('row_ids') ? ele.data('row_ids').length : 1; return Math.min(160, Math.max(60, 40 + (connections * 10))); },
+                        'padding': '0px'
+                    }},
+                    { selector: 'edge', style: { 'width': 3, 'line-color': 'data(color)', 'opacity': 0.8, 'curve-style': 'bezier', 'target-arrow-color': 'data(color)', 'target-arrow-shape': 'triangle', 'arrow-scale': 1 } },
+                    { selector: '[grupo = "centro"]', style: { 'background-color': '#10b981', 'shape': 'star', 'text-valign': 'center', 'text-margin-y': 0, 'font-size': '14px' } },
+                    { selector: '[grupo = "escuela"]', style: { 'shape': 'hexagon', 'text-outline-color': 'data(color)', 'font-size': '12px' } },
+                    { selector: '.faded', style: { 'opacity': 0.05 } },
+                    { selector: '.hidden', style: { 'display': 'none' } },
+                    { selector: '.highlighted', style: { 'opacity': 1, 'border-width': 5, 'border-color': '#FFD166', 'z-index': 99, 'font-size': '13px' } }, { selector: 'edge.highlighted', style: { 'width': 6, 'opacity': 1, 'line-color': 'data(color)' } }
+                ],
+                layout: { name: 'cose', idealEdgeLength: 250, nodeOverlap: 50, refresh: 0, fit: true, animate: false, padding: 30, randomize: false, componentSpacing: 250, nodeRepulsion: 1500000, edgeElasticity: 50 }
+            });
+            cy.edges().forEach(edge => edge.style('line-color', edge.source().data('color') || '#A3C4BC'));
+            cy.on('tap', 'node', function(evt){
+                var node = evt.target;
+                cy.elements().removeClass('highlighted').addClass('faded');
+                node.removeClass('faded').addClass('highlighted');
+                node.neighborhood().removeClass('faded').addClass('highlighted');
+                cy.animate({ fit: { eles: node.closedNeighborhood(), padding: 50 } }, { duration: 500 });
+                const nodeRowIds = node.data('row_ids');
+                const nodeData = rowsData.filter(r => nodeRowIds.includes(r.row_id));
+                renderDetails(`Nodo: ${node.data('full_label') || node.data('label')}`, nodeData);
+                if(window.innerWidth <= 992) { document.querySelector('.details-panel').classList.add('active'); document.querySelector('.filters-panel').classList.remove('active'); }
+            });
+            cy.on('tap', function(evt){ if(evt.target === cy){ aplicarFiltros(); } });
+        }
+
+        window.focusNetworkOnRow = function(row_id) {
+            cy.elements().removeClass('highlighted').addClass('faded');
+            const relatedNodes = cy.nodes().filter(n => n.data('row_ids') && n.data('row_ids').includes(row_id));
+            relatedNodes.removeClass('faded').addClass('highlighted');
+            relatedNodes.connectedEdges().removeClass('faded').addClass('highlighted');
+            cy.animate({ fit: { eles: relatedNodes, padding: 50 } }, { duration: 500 });
+        }
+
+        function aplicarFiltros() {
+            const activeFilters = {};
+            for (let key in domFilters) { if(domFilters[key].value) activeFilters[key] = domFilters[key].value; }
+            
+            const searchTextEl = document.getElementById('search-text');
+            const searchText = searchTextEl ? searchTextEl.value.toLowerCase().trim() : '';
+
+            const validRowIds = new Set();
+            const validRows = [];
+            
+            rowsData.forEach(row => {
+                let match = true;
+                for (let col in activeFilters) { if (row[col] !== activeFilters[col]) { match = false; break; } }
+                let textMatch = true;
+                if (searchText) { textMatch = Object.values(row).some(val => String(val).toLowerCase().includes(searchText)); }
+                if (match && textMatch) { validRowIds.add(row.row_id); validRows.push(row); }
+            });
+            
+            currentFilteredRows = validRows;
+            
+            // CASCADING FILTERS LOGIC: Update options based ONLY on rows valid under OTHER filters
+            for (let keyToUpdate in domFilters) {
+                const select = domFilters[keyToUpdate];
+                const currentVal = activeFilters[keyToUpdate];
+                
+                const availableVals = new Set();
+                rowsData.forEach(row => {
+                    let match = true;
+                    for (let col in activeFilters) {
+                        if (col !== keyToUpdate && activeFilters[col] && row[col] !== activeFilters[col]) { match = false; break; }
+                    }
+                    let textMatch = true;
+                    if (searchText) { textMatch = Object.values(row).some(val => String(val).toLowerCase().includes(searchText)); }
+                    if (match && textMatch && row[keyToUpdate]) { availableVals.add(row[keyToUpdate]); }
+                });
+                
+                select.innerHTML = '<option value="">Todas</option>';
+                Array.from(availableVals).sort().forEach(val => {
+                    let opt = document.createElement('option'); opt.value = val; opt.textContent = val.length > 50 ? val.substring(0,50)+'...' : val;
+                    if (val === currentVal) opt.selected = true;
+                    select.appendChild(opt);
+                });
+            }
+
+            cy.elements().removeClass('highlighted faded hidden');
+            cy.elements().forEach(ele => {
+                let row_ids = ele.data('row_ids');
+                if (ele.data('id') !== 'Foco Central' && (!row_ids || !row_ids.some(id => validRowIds.has(id)))) { ele.addClass('hidden'); }
+            });
+            cy.layout({ name: 'cose', idealEdgeLength: 250, nodeRepulsion: 1500000, fit: true, animate: false, padding: 30, animate: false }).run();
+            renderDetails('Resultados de Búsqueda', validRows);
+            updateKPIs(validRows);
+        }
+
+        function updateKPIs(data) {
+            document.getElementById('kpi-cipas').innerText = data.filter(d => d.nombre_cipas && String(d.nombre_cipas).trim() !== '').length;
+            
+            // Normalize spaces/cases to avoid duplicate projects
+            let proySet = new Set();
+            data.forEach(d => {
+                if(d.proyecto && String(d.proyecto).trim() !== '') {
+                    proySet.add(String(d.proyecto).toUpperCase().trim().replace(/\s+/g, ' '));
+                }
+            });
+            document.getElementById('kpi-proyectos').innerText = proySet.size;
+            
+            // Count total unique networks (REDES) from the 'red' column
+            if(document.getElementById('kpi-redes')) {
+                let redesSet = new Set();
+                data.forEach(d => {
+                    if(d.red && String(d.red).trim() !== '' && String(d.red).toUpperCase() !== 'N/A' && String(d.red).toUpperCase() !== 'NAN') {
+                        redesSet.add(String(d.red).toUpperCase().trim().replace(/\s+/g, ' '));
+                    }
+                });
+                document.getElementById('kpi-redes').innerText = redesSet.size;
+            }
+            
+            let totalSostenibilidad = 0;
+            data.forEach(d => {
+                if(d.sostenibilidad) {
+                    let numStr = String(d.sostenibilidad).replace(/[^0-9]/g, '');
+                    if(numStr) totalSostenibilidad += parseInt(numStr, 10);
+                }
+            });
+            
+            const formatter = new Intl.NumberFormat('es-CO', {
+                style: 'currency',
+                currency: 'COP',
+                maximumFractionDigits: 0
+            });
+            
+            document.getElementById('kpi-sostenibilidad').innerText = formatter.format(totalSostenibilidad);
+        }
+
+        function createInfoRow(icon, label, value, color) { if (!value) return ''; return `<div class="info-row"><i class="fas ${icon}" style="color: ${color || '#94a3b8'}"></i><div><strong style="color: ${color || '#cbd5e1'}">${label}:</strong> <span>${value}</span></div></div>`; }
+
+        function renderDetails(title, data) {
+            document.getElementById('panel-title-text').innerHTML = `<i class="fas fa-layer-group"></i> ${title}`; document.getElementById('panel-count').innerText = `${data.length} Registros`;
+            const container = document.getElementById('details-content'); container.innerHTML = '';
+            if (data.length === 0) { container.innerHTML = `<p style="text-align:center; margin-top: 20px; color:var(--text-muted);">Sin datos para mostrar.</p>`; return; }
+            data.forEach(item => {
+                const card = document.createElement('div'); card.className = 'info-card'; card.style.borderLeftColor = item.color_escuela;
+                card.onclick = () => focusNetworkOnRow(item.row_id);
+                let content = `<h4 style="color: ${item.color_escuela}">${item.nombre_cipas || 'Registro vinculado'}</h4><div class="info-grid">`;
+                
+                
+                content += createInfoRow('fa-compass', 'FOCO ZCORI', item.foco_zcori, '#f43f5e');
+                content += createInfoRow('fa-th-large', 'EJES TEMÁTICOS', item.ejes_tematicos, '#3b82f6');
+                content += createInfoRow('fa-random', 'EJES TRANSVERSALES', item.ejes_transversales, '#10b981');
+                content += createInfoRow('fa-handshake', 'COMPROMISOS', item.compromisos_despliegue, '#eab308');
+                content += createInfoRow('fa-dot-circle', 'FOCO CENTRO', item.foco_centro, '#8b5cf6');
+                content += createInfoRow('fa-university', 'ESCUELA', item.escuela, item.color_escuela);
+                content += createInfoRow('fa-bullseye', 'LÍNEA FOCO', item.linea_foco, '#eab308');
+                content += createInfoRow('fa-wifi', 'RED', item.red, '#ef4444');
+                content += createInfoRow('fa-users', 'RESPONSABLES', item.responsables, '#a855f7');
+                content += createInfoRow('fa-lightbulb', 'NOMBRE CIPAS', item.nombre_cipas, '#0ea5e9');
+                content += createInfoRow('fa-map-marker-alt', 'COMUNIDAD', item.territorio, '#f97316');
+                content += createInfoRow('fa-microscope', 'PROYECTO INVESTIGACIÓN', item.proyecto, '#3b82f6');
+                content += createInfoRow('fa-briefcase', 'PROYECTO CONSULTORÍA', item.consultoria, '#14b8a6');
+                content += createInfoRow('fa-calendar-alt', 'EVENTOS ASOCIADOS', item.eventos, '#f43f5e');
+                content += createInfoRow('fa-file-contract', 'CONVOCATORIA', item.convocatoria, '#84cc16');
+                content += createInfoRow('fa-leaf', 'SOSTENIBILIDAD HOLÍSTICA', item.sostenibilidad, '#10b981');
+
+
+                content += `</div>`;
+                card.innerHTML = content; container.appendChild(card);
+            });
+        }
+
+        function exportarExcel() {
+            if(!currentFilteredRows || currentFilteredRows.length === 0) { alert('No hay datos para exportar.'); return; }
+            const exportData = currentFilteredRows.map(({row_id, color_escuela, ...rest}) => rest);
+            const csv = Papa.unparse(exportData);
+            const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csv], {type: "text/csv;charset=utf-8;"});
+            const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "Reporte_Ecosistema_CIPAS.csv"; a.click(); URL.revokeObjectURL(url);
+        }
+
+        function exportarPDF() {
+            if(!currentFilteredRows || currentFilteredRows.length === 0) { alert('No hay datos para exportar.'); return; }
+            const { jsPDF } = window.jspdf; const doc = new jsPDF('l', 'pt', 'a4');
+            doc.text("Reporte Ecosistema CIPAS - CEAD Bucaramanga", 40, 30);
+            const keys = Object.keys(currentFilteredRows[0]).filter(k => k !== 'row_id' && k !== 'color_escuela');
+            const head = [keys.map(k => k.toUpperCase().replace(/_/g, ' '))];
+            const body = currentFilteredRows.map(row => keys.map(k => row[k]));
+            doc.autoTable({ head: head, body: body, startY: 40, styles: { fontSize: 7, cellPadding: 2, overflow: 'linebreak' }, headStyles: { fillColor: [16, 185, 129] }, columnStyles: { text: { cellWidth: 'wrap' } } });
+            doc.save("Reporte_Ecosistema_CIPAS.pdf");
+        }
+
+        
+        function loadInitialCSV() {
+            let fileInput = document.getElementById('initial-csv-upload');
+            if(fileInput.files.length > 0) {
+                Papa.parse(fileInput.files[0], {
+                    header: true, skipEmptyLines: true,
+                    complete: function(results) {
+                        processCSVData(results.data);
+                        document.getElementById('no-data-overlay').style.display = 'none';
+                    }
+                });
+            } else {
+                alert('Por favor selecciona un archivo CSV.');
+            }
+        }
+
+        function processCSVData(csvRows) {
+            rowsData = [];
+            let elementsDict = {};
+            let edgesDict = {};
+
+            const COLORES_ESCUELA = {
+                "ECSAH": "#10b981", "ECBTI": "#3b82f6", "ECAPMA": "#f97316",
+                "ECISA": "#8b5cf6", "ECACEN": "#ef4444", "ECJP": "#14b8a6", "ECEDU": "#f43f5e"
+            };
+
+            let nodo_central = "Foco Central";
+            elementsDict[nodo_central] = {
+                "data": {"id": nodo_central, "label": "FOCO BUCARAMANGA", "full_label": "FOCO BUCARAMANGA", "grupo": "centro", "row_ids": []}
+            };
+
+            csvRows.forEach((row, i) => {
+                let row_id = i;
+                let escuela = (row["ESCUELA"] || "Desconocida").trim();
+                let color_escuela = COLORES_ESCUELA[escuela] || "#ffffff";
+
+                let row_entry = {
+                    row_id: row_id,
+                    foco_zcori: (row["FOCO ZCORI"] || "").trim(),
+                    ejes_tematicos: (row["EJES TEMATICOS"] || "").trim(),
+                    ejes_transversales: (row["EJES TRANSVERSALES"] || "").trim(),
+                    compromisos_despliegue: (row["COMPROMISOS DEL DESPLIEGUE"] || "").trim(),
+                    foco_centro: (row["FOCO CENTRO"] || row["FOCO BUCARAMANGA"] || "").trim(),
+                    escuela: escuela,
+                    linea_foco: (row["LINEA FOCO"] || "").trim(),
+                    red: (row["RED"] || "").trim(),
+                    responsables: (row["RESPONSABLES"] || "").trim(),
+                    nombre_cipas: (row["NOMBRE DE LA CIPAS"] || "").trim(),
+                    territorio: (row["COMUNIDAD: TERRITORIO - MICROTERRITORIO"] || "").trim(),
+                    proyecto: (row["PROYECTO DE INVESTIGACIÓN ASOCIADO"] || "").trim(),
+                    consultoria: (row["PROYECTO DE CONSULTORIA ASOCIADO"] || "").trim(),
+                    eventos: (row["EVENTOS ASOCIADOS"] || "").trim(),
+                    convocatoria: (row["CONVOCATORIA "] || row["CONVOCATORIA"] || "").trim(),
+                    sostenibilidad: (row["SOSTENIBILIDAD HOLÍSTICA"] || "").trim(),
+                    color_escuela: color_escuela
+                };
+                rowsData.push(row_entry);
+
+                elementsDict[nodo_central].data.row_ids.push(row_id);
+
+                if(escuela && escuela !== "Desconocida" && escuela !== "") {
+                    if(!elementsDict[escuela]) {
+                        elementsDict[escuela] = { data: { id: escuela, label: escuela, full_label: escuela, grupo: "escuela", row_ids: [], color: color_escuela } };
+                    }
+                    elementsDict[escuela].data.row_ids.push(row_id);
+
+                    let edge_centro = "centro-" + escuela;
+                    if(!edgesDict[edge_centro]) {
+                        edgesDict[edge_centro] = { data: { id: edge_centro, source: nodo_central, target: escuela, row_ids: [] } };
+                    }
+                    edgesDict[edge_centro].data.row_ids.push(row_id);
+                }
+
+                const columnas_nodo = {
+                    "foco_zcori": "foco_zcori", "ejes_tematicos": "ejes_tematicos", "ejes_transversales": "ejes_transversales",
+                    "compromisos_despliegue": "compromisos_despliegue", "linea_foco": "linea_foco", "red": "red",
+                    "responsables": "responsables", "nombre_cipas": "nombre_cipas", "territorio": "territorio",
+                    "proyecto": "proyecto", "consultoria": "consultoria", "eventos": "eventos",
+                    "convocatoria": "convocatoria", "sostenibilidad": "sostenibilidad"
+                };
+
+                for(let db_key in columnas_nodo) {
+                    let valor = row_entry[db_key];
+                    let grupo_key = columnas_nodo[db_key];
+                    if(valor && valor.toLowerCase() !== "n/a" && valor.toLowerCase() !== "nan" && escuela !== "Desconocida") {
+                        let node_id = grupo_key + "_" + valor;
+                        if(!elementsDict[node_id]) {
+                            elementsDict[node_id] = { data: { id: node_id, label: valor, full_label: valor, grupo: grupo_key, row_ids: [], color: color_escuela } };
+                        }
+                        elementsDict[node_id].data.row_ids.push(row_id);
+
+                        let edge_id = escuela + "-" + node_id;
+                        if(!edgesDict[edge_id]) {
+                            edgesDict[edge_id] = { data: { id: edge_id, source: escuela, target: node_id, row_ids: [] } };
+                        }
+                        edgesDict[edge_id].data.row_ids.push(row_id);
+                    }
+                }
+            });
+
+            elementsData = Object.values(elementsDict).concat(Object.values(edgesDict));
+            
+            try {
+                localStorage.setItem('cead_csv_data', JSON.stringify({rowsData, elementsData}));
+            } catch(e) {
+                console.warn("Could not save to localStorage (quota exceeded?)");
+            }
+            
+            currentFilteredRows = rowsData;
+            
+            if(cy) cy.destroy();
+            setupDashboard();
+            alert("Datos actualizados correctamente.");
+        }
+
+
+        function resetFilters() {
+            for (let key in domFilters) domFilters[key].value = "";
+            if(document.getElementById('search-text')) document.getElementById('search-text').value = "";
+            aplicarFiltros();
+        }
+    </script>
+</body>
+</html>
