@@ -11,11 +11,11 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
     <style>
         :root {
-            --bg-dark: #0b0f19;
-            --panel-bg: rgba(16, 24, 43, 0.85);
-            --border-glow: rgba(0, 255, 204, 0.3);
-            --text-main: #e2e8f0;
-            --text-muted: #94a3b8;
+            --bg-dark: #e5e7eb; /* Gris claro */ /* Very light gray/cyan blend */
+            --panel-bg: rgba(255, 255, 255, 0.95); /* Light translucent panels */
+            --border-glow: rgba(0, 180, 150, 0.2); /* Reduced opacity for light bg */
+            --text-main: #1a202c; /* Main dark text */
+            --text-muted: #5a6b83; /* Gray dark muted text */
             --escuela-1: #10b981;
             --escuela-2: #3b82f6;
             --escuela-3: #f97316;
@@ -66,37 +66,37 @@
 
         #bg-image {
             position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-            background-image: radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.05) 0%, rgba(11, 15, 25, 1) 70%), url('https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&q=80');
+            background-image: linear-gradient(rgba(229, 231, 235, 0.85), rgba(229, 231, 235, 0.95)), url('https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&q=80');
             background-blend-mode: overlay; background-size: cover; background-position: center; z-index: -2;
         }
 
         #login-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(11, 15, 25, 0.95); z-index: 9999; display: flex; justify-content: center; align-items: center; }
-        .login-box { background: var(--panel-bg); padding: 40px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1); text-align: center; width: 350px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+        .login-box { background: var(--panel-bg); padding: 40px; border-radius: 16px; border: 1px solid rgba(0, 0, 0, 0.1); text-align: center; width: 350px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
         .login-box img { max-height: 80px; margin-bottom: 20px; }
-        .login-box input { width: 100%; padding: 12px; margin-bottom: 15px; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; }
+        .login-box input { width: 100%; padding: 12px; margin-bottom: 15px; background: rgba(255,255,255,0.9); color: #1a202c; border: 1px solid rgba(0,0,0,0.2); border-radius: 8px; }
         .login-box button { width: 100%; padding: 12px; background: var(--escuela-2); color: #fff; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; }
         .login-box button:hover { background: #2563eb; }
 
-        .glass-panel { background: var(--panel-bg); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; padding: 20px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); overflow-y: auto; display: flex; flex-direction: column; }
+        .glass-panel { background: var(--panel-bg); backdrop-filter: blur(16px); border: 1px solid rgba(0, 0, 0, 0.1); border-radius: 16px; padding: 20px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); overflow-y: auto; display: flex; flex-direction: column; }
 
         ::-webkit-scrollbar { width: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.2); border-radius: 10px; }
 
         header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-glow); padding: 10px 20px; flex-direction: row; overflow: visible; flex-wrap: wrap; }
         .logo-title { display: flex; align-items: center; gap: 15px; font-size: 24px; font-weight: bold; text-transform: uppercase; letter-spacing: 2px; }
         .logo-title img { height: 50px; }
         .kpi-container { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
-        .kpi-box { background: rgba(0,0,0,0.4); padding: 5px 15px; border-radius: 8px; border-left: 3px solid var(--escuela-2); text-align: center; }
-        .kpi-value { font-size: 18px; font-weight: bold; color: #fff; }
+        .kpi-box { background: rgba(255,255,255,0.4); padding: 5px 15px; border-radius: 8px; border-left: 3px solid var(--escuela-2); text-align: center; }
+        .kpi-value { font-size: 18px; font-weight: bold; color: var(--text-main); }
         .kpi-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; }
 
         .filters-panel { grid-column: 1 / 2; gap: 15px; }
         .filters-panel h3 { margin-bottom: 10px; font-size: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;}
         .filter-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
         .filter-group label { font-size: 12px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; }
-        select { background: rgba(0,0,0,0.5); color: #fff; border: 1px solid rgba(255,255,255,0.2); padding: 10px; border-radius: 8px; outline: none; font-size: 12px; width: 100%; white-space: normal; text-overflow: ellipsis;}
-        select option { background: #0b0f19; color: #fff; }
+        select { background: rgba(255,255,255,0.5); color: #fff; border: 1px solid rgba(0, 0, 0, 0.2); padding: 10px; border-radius: 8px; outline: none; font-size: 12px; width: 100%; white-space: normal; text-overflow: ellipsis;}
+        select option { background: var(--panel-bg); color: var(--text-main); }
         
         .btn-reset { margin-top: auto; background: rgba(239, 68, 68, 0.2); border: 1px solid var(--escuela-5); color: #fff; padding: 10px; border-radius: 8px; cursor: pointer; font-weight: bold; text-transform: uppercase;}
         .btn-reset:hover { background: var(--escuela-5); }
@@ -105,7 +105,7 @@
         #btn-admin:hover { background: var(--escuela-1); }
 
         .ecosystem-panel { grid-column: 2 / 3; padding: 0; position: relative; }
-        .center-header { padding: 15px 30px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.3); border-radius: 16px 16px 0 0; z-index: 10; }
+        .center-header { padding: 15px 30px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.3); border-radius: 16px 16px 0 0; z-index: 10; }
         .center-header h3 { color: var(--escuela-1); margin-bottom: 8px; font-size: 18px; letter-spacing: 1px;}
         .center-header p { font-size: 13px; color: var(--text-main); line-height: 1.5; font-style: italic;}
         
@@ -115,20 +115,20 @@
         .details-header { border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; flex-shrink: 0; }
         .details-content-wrapper { flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; padding-right: 5px; }
         
-        .info-card { background: rgba(0,0,0,0.5); border-radius: 12px; padding: 15px; border-left: 4px solid var(--escuela-2); transition: 0.3s; cursor: pointer; }
+        .info-card { background: rgba(255,255,255,0.5); border-radius: 12px; padding: 15px; border-left: 4px solid var(--escuela-2); transition: 0.3s; cursor: pointer; }
         .info-card:hover { transform: translateX(-5px); background: rgba(255,255,255,0.05); }
-        .info-card h4 { color: #fff; margin-bottom: 10px; font-size: 15px; line-height: 1.3; }
+        .info-card h4 { color: var(--text-main); margin-bottom: 10px; font-size: 15px; line-height: 1.3; }
         .info-grid { display: grid; grid-template-columns: 1fr; gap: 8px; font-size: 12px; color: var(--text-muted); }
         .info-row { display: flex; align-items: flex-start; gap: 8px; }
         .info-row i { width: 14px; margin-top: 3px; color: #94a3b8; }
         .info-row strong { color: #cbd5e1; white-space: nowrap; }
-        .badge { background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 4px; font-size: 10px; margin-right: 5px; display: inline-block; color: #fff;}
+        .badge { background: rgba(0,0,0,0.1); padding: 4px 8px; border-radius: 4px; font-size: 10px; margin-right: 5px; display: inline-block; color: #fff;}
 
-        #admin-modal { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.8); z-index: 9000; display: none; justify-content: center; align-items: center; }
+        #admin-modal { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(255,255,255,0.7); z-index: 9000; display: none; justify-content: center; align-items: center; }
         .admin-content { background: var(--panel-bg); padding: 30px; border-radius: 16px; width: 500px; border: 1px solid var(--escuela-1); max-height: 90vh; overflow-y: auto;}
         .admin-content h2 { color: var(--escuela-1); margin-bottom: 20px; }
         .admin-content label { display: block; margin-top: 15px; font-size: 12px; color: var(--text-muted); }
-        .admin-content input[type="text"], .admin-content input[type="file"], .admin-content input[type="email"] { width: 100%; padding: 10px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2); color: #fff; border-radius: 8px; margin-top: 5px;}
+        .admin-content input[type="text"], .admin-content input[type="file"], .admin-content input[type="email"] { width: 100%; padding: 10px; background: rgba(255,255,255,0.5); border: 1px solid rgba(0, 0, 0, 0.2); color: #fff; border-radius: 8px; margin-top: 5px;}
         .admin-btns { display: flex; gap: 10px; margin-top: 25px; }
         .admin-btns button { flex: 1; padding: 10px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
         .btn-save { background: var(--escuela-1); color: #fff; }
@@ -158,7 +158,7 @@
     
     <div id="no-data-overlay" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(11, 15, 25, 0.95); z-index: 8000; display: none; justify-content: center; align-items: center;">
         <div class="login-box" style="width: 400px; text-align: center;">
-            <h2 style="color: #fff; margin-bottom: 10px;">Base de Datos Vacía</h2>
+            <h2 style="color: var(--text-main); margin-bottom: 10px;">Base de Datos Vacía</h2>
             <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 20px;">Por favor, sube el archivo CSV exportado desde Excel para generar el ecosistema de la telaraña.</p>
             <input type="file" id="initial-csv-upload" accept=".csv" style="margin-bottom: 15px; width: 100%; color: white;">
             <button onclick="loadInitialCSV()" style="width: 100%; padding: 12px; background: var(--escuela-1); color: #fff; border: none; border-radius: 8px; font-weight: bold; cursor: pointer;">Cargar y Generar</button>
@@ -168,11 +168,11 @@
     <div id="login-overlay">
         <div class="login-box">
             <img src="https://upload.wikimedia.org/wikipedia/commons/4/41/Logo_UNAD.jpg" alt="" style="border-radius:8px;">
-            <h2 style="color: #fff; margin-bottom: 20px;">Acceso al Sistema</h2>
+            <h2 style="color: var(--text-main); margin-bottom: 20px;">Acceso al Sistema</h2>
             <input type="text" id="username" placeholder="Usuario (Documento)">
             <div style="position: relative; width: 100%; margin-bottom: 15px;">
                 <input type="password" id="password" placeholder="Contraseña" style="width: 100%; margin-bottom: 0; padding-right: 40px;">
-                <i class="fas fa-eye" style="position: absolute; right: 15px; top: 15px; cursor: pointer; color: #94a3b8;" onclick="const p=document.getElementById('password'); p.type=p.type==='password'?'text':'password'; this.classList.toggle('fa-eye-slash');"></i>
+                <i class="fas fa-eye" style="position: absolute; right: 15px; top: 15px; cursor: pointer; color: #5a6b83;" onclick="const p=document.getElementById('password'); p.type=p.type==='password'?'text':'password'; this.classList.toggle('fa-eye-slash');"></i>
             </div>
             <button onclick="login()">Ingresar</button>
             <p id="login-error" style="color: #ef4444; font-size: 12px; margin-top: 10px; display: none;">Credenciales incorrectas.</p>
@@ -260,7 +260,7 @@
         <div class="filter-group">
             <label>Búsqueda Libre</label>
             <div style="position: relative;">
-                <input type="text" id="search-text" placeholder="Ej. cacao, nombre..." style="width: 100%; padding: 10px 10px 10px 30px; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; outline: none; font-size: 12px;">
+                <input type="text" id="search-text" placeholder="Ej. cacao, nombre..." style="width: 100%; padding: 10px 10px 10px 30px; background: rgba(255,255,255,0.5); color: #fff; border: 1px solid rgba(0, 0, 0, 0.2); border-radius: 8px; outline: none; font-size: 12px;">
                 <i class="fas fa-search" style="position: absolute; left: 10px; top: 12px; color: #94a3b8;"></i>
             </div>
         </div>
@@ -269,7 +269,7 @@
         <div class="filter-group"><label>EJES TEMATICOS</label><select id="flt-ejes-tematicos" class="global-filter" data-col="ejes_tematicos"><option value="">Todas</option></select></div>
         <div class="filter-group"><label>EJES TRANSVERSALES</label><select id="flt-ejes-transversales" class="global-filter" data-col="ejes_transversales"><option value="">Todas</option></select></div>
         <div class="filter-group"><label>COMPROMISOS DEL DESPLIEGUE</label><select id="flt-compromisos" class="global-filter" data-col="compromisos_despliegue"><option value="">Todas</option></select></div>
-        <div class="filter-group"><label>FOCO CENTRO</label><select id="flt-foco-centro" class="global-filter" data-col="foco_centro"><option value="">Todas</option></select></div>
+        <div class="filter-group"><label>FOCO BUCARAMANGA</label><select id="flt-foco-centro" class="global-filter" data-col="foco_centro"><option value="">Todas</option></select></div>
         <div class="filter-group"><label>ESCUELA</label><select id="flt-escuela" class="global-filter" data-col="escuela"><option value="">Todas</option></select></div>
         <div class="filter-group"><label>LINEA FOCO</label><select id="flt-linea-foco" class="global-filter" data-col="linea_foco"><option value="">Todas</option></select></div>
         <div class="filter-group"><label>RED</label><select id="flt-red" class="global-filter" data-col="red"><option value="">Todas</option></select></div>
@@ -515,7 +515,7 @@ function initCytoscape() {
 }[ele.data('grupo')] || '';
                             return prefix ? prefix + '\n' + ele.data('label') : ele.data('label');
                         }, 
-                        'color': '#fff', 'text-outline-color': '#0b0f19', 'text-outline-width': 2, 
+                        'color': '#1a202c', 'text-outline-width': 0, 
                         'font-size': '10px', 'text-valign': 'center', 'text-halign': 'center',
                         'text-wrap': 'wrap', 'text-max-width': '100px', 
                         'background-color': function(ele) {
@@ -688,7 +688,7 @@ function initCytoscape() {
 
 
                 content += `</div>`;
-                card.innerHTML = content; container.appendChild(card);
+                card.innerHTML = content; card.querySelector('h4').style.color = 'var(--text-main)'; container.appendChild(card);
             });
         }
 
